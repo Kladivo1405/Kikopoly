@@ -56,10 +56,34 @@ function popup(label,title,button,opts={}){
 $('modal').oncancel=e=>e.preventDefault();
 $('begin').onclick=async()=>{players=names.slice(0,+$('count').value).map((name,i)=>({name:name.trim()||'Igralec '+(i+1),icon:tokens[choices[i]][0],pos:0,skip:false}));turn=0;round=1;busy=true;page('game');draw();await popup('GOSTITELJ KIKO','Dobrodošli v igri življenja, ki še nihče ni zmagal.','Začnimo →',{host:true,text:'Danes z vami vaš gostitelj Kiko!'});busy=false;draw()};
 function draw(){document.querySelectorAll('.pieces').forEach(e=>e.remove());cells.forEach(c=>c.classList.remove('current'));$('roster').replaceChildren();
- players.forEach((p,i)=>{const tile=cells[p.pos];let stack=tile.querySelector('.pieces');if(!stack){stack=document.createElement('span');stack.className='pieces';tile.append(stack)}const pawn=document.createElement('span');pawn.className='pawn';pawn.textContent=p.icon;stack.append(pawn);if(i===turn)tile.classList.add('current');
+ players.forEach((p,i)=>{const tile=cells[p.pos];let stack=tile.querySelector('.pieces');if(!stack){stack=document.createElement('span');stack.className='pieces';tile.append(stack)}const pawn=document.createElement('span');pawn.className='pawn';pawn.dataset.seat=i;pawn.textContent=p.icon;stack.append(pawn);if(i===turn)tile.classList.add('current');
  const row=document.createElement('div');row.className='player'+(i===turn?' chosen':'');const name=document.createElement('span');name.textContent=p.icon+' '+p.name;const pos=document.createElement('small');pos.textContent=p.skip?'počiva':'#'+p.pos;row.append(name,pos);$('roster').append(row)});
  $('active').textContent=players[turn].name;$('round').textContent='Krog '+round;$('status').textContent=busy?'Poteza v teku':'Klikni na kocko';$('roll').disabled=busy}
-async function move(to){const p=players[turn];while(p.pos!==to){p.pos+=Math.sign(to-p.pos);draw();tone(190+p.pos*6);await delay(reduced?15:95)}}
+async function move(to) {
+ const player = players[turn];
+ const selector = '.pawn[data-seat="' + turn + '"]';
+ while (player.pos !== to) {
+  const before = document.querySelector(selector).getBoundingClientRect();
+  player.pos += Math.sign(to - player.pos);
+  draw();
+  tone(190 + player.pos * 6);
+  if (reduced) {
+   await delay(15);
+   continue;
+  }
+  const pawn = document.querySelector(selector);
+  const after = pawn.getBoundingClientRect();
+  const dx = before.left - after.left;
+  const dy = before.top - after.top;
+  cells[player.pos].classList.add('stepping');
+  await pawn.animate([
+   {transform: 'translate(' + dx + 'px,' + dy + 'px)'},
+   {transform: 'translate(' + dx/2 + 'px,' + (dy/2-9) + 'px) scale(1.12)'},
+   {transform: 'none'}
+  ], {duration: 125, easing: 'ease-in-out'}).finished;
+  cells[player.pos].classList.remove('stepping');
+ }
+}
 function next(){turn=(turn+1)%players.length;if(!turn)round++}
 async function roll(){if(busy)return;busy=true;draw();const n=1+Math.floor(Math.random()*6);die.classList.add('rolling');
  for(let i=0;i<9;i++){face(die,1+Math.floor(Math.random()*6));tone(210+i*19);await delay(reduced?10:65)}die.classList.remove('rolling');face(die,n);
